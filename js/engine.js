@@ -4,7 +4,8 @@ import {
   drawTile,
   drawCharacter,
   drawFlowerHP,
-  drawPortrait
+  drawPortrait,
+  preloadPortraits
 } from './sprites.js';
 import { ITEMS, ENDINGS, ROOMS } from './data.js';
 
@@ -54,6 +55,7 @@ export class GameEngine {
     }));
 
     this.bindEvents();
+    preloadPortraits();
     this.updateEndingGalleryCount();
     this.checkContinueAvailable();
   }
@@ -664,10 +666,10 @@ export class GameEngine {
         .map((e) => {
           const isOpen = unlocked.includes(e.id);
           return `
-            <div style="border:1px solid #59262f;padding:10px;border-radius:4px;margin-bottom:8px;background:#1c0c12;">
-              <div style="color:#d9b26f;font-size:12px;">${e.badge}</div>
-              <div style="font-weight:700;margin:2px 0;">${isOpen ? e.title : '？？？ （尚未解鎖）'}</div>
-              <div style="font-size:12px;color:#bba6aa;">
+            <div style="border:1px solid #4c5a58;padding:10px;margin-bottom:8px;background:#101a19;">
+              <div style="color:#aebfbd;font-size:12px;">${e.badge}</div>
+              <div style="font-weight:700;margin:2px 0;color:#eef3f2;">${isOpen ? e.title : '？？？ （尚未解鎖）'}</div>
+              <div style="font-size:12px;color:#9aa7a5;">
                 ${isOpen ? '已收錄此結局的記憶碎片。' : this.getEndingHint(e.id)}
               </div>
             </div>
@@ -984,12 +986,12 @@ export class GameEngine {
       if (target) {
         const px = this.player.x + 16;
         const py = this.player.y - 8 + Math.sin(this.tick * 0.15) * 2;
-        ctx.fillStyle = 'rgba(18, 6, 10, 0.85)';
+        ctx.fillStyle = 'rgba(20, 31, 30, 0.92)';
         ctx.fillRect(px - 22, py - 12, 44, 16);
-        ctx.strokeStyle = '#d9b26f';
+        ctx.strokeStyle = '#7a8280';
         ctx.lineWidth = 1;
         ctx.strokeRect(px - 22, py - 12, 44, 16);
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = '#eef3f2';
         ctx.font = '10px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('Z 調查', px, py);
