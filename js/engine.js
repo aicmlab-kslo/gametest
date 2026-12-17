@@ -2,6 +2,7 @@ import { sound } from './audio.js';
 import {
   TILE_SIZE,
   drawTile,
+  drawProp,
   drawCharacter,
   drawFlowerHP,
   drawPortrait,
@@ -926,66 +927,108 @@ export class GameEngine {
     ctx.save();
     ctx.translate(-camX + shakeX, -camY + shakeY);
 
-    // Draw Tiles
+    // Pass 1: Base floor, carpet, walls, doors & wall paintings
+    const PROP_TILES = new Set([8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20]);
+    const yDrawables = [];
+
     for (let y = 0; y < room.grid.length; y++) {
       for (let x = 0; x < room.grid[0].length; x++) {
-        drawTile(ctx, room.grid[y][x], x, y, this.tick, room.isCursed, (x + y) % 2);
+        const tid = room.grid[y][x];
+        let wideMode = null;
+        if (tid === 9) {
+          if (room.grid[y][x + 1] === 9) wideMode = 'left';
+          else if (room.grid[y][x - 1] === 9) wideMode = 'right';
+        }
+        drawTile(ctx, tid, x, y, this.tick, room.isCursed, (x + y) % 2, wideMode);
+        if (PROP_TILES.has(tid)) {
+          yDrawables.push({
+            feetY: (y + 1) * TILE_SIZE,
+            draw: () => drawProp(ctx, tid, x, y, this.tick, room.isCursed)
+          });
+        }
       }
     }
 
-    // Special glowing drop for Red Packet in hall_normal
+    // Special glowing pixel Red Packet drop in hall_normal
     if (this.currentRoomId === 'hall_normal' && this.flags.paintingInspected && !this.flags.cursed) {
-      const rx = 9 * TILE_SIZE + 8;
-      const ry = 6 * TILE_SIZE + 10;
-      ctx.fillStyle = `rgba(230, 57, 70, ${0.65 + 0.3 * Math.sin(this.tick * 0.14)})`;
-      ctx.fillRect(rx, ry, 16, 12);
-      ctx.strokeStyle = '#ffd166';
-      ctx.strokeRect(rx, ry, 16, 12);
+      const rx = 9 * TILE_SIZE + 9;
+      const ry = 6 * TILE_SIZE + 12;
+      ctx.fillStyle = '#1a0709';
+      ctx.fillRect(rx - 1, ry - 1, 16, 12);
+      ctx.fillStyle = '#a81b27';
+      ctx.fillRect(rx, ry, 14, 10);
+      ctx.fillStyle = '#c42b37';
+      ctx.fillRect(rx + 1, ry + 1, 12, 4);
+      ctx.fillStyle = `rgba(235, 208, 110, ${0.65 + 0.35 * Math.sin(this.tick * 0.14)})`;
+      ctx.fillRect(rx + 5, ry + 3, 4, 4);
     }
 
-    // Draw Room NPCs
+    // Queue Room NPCs
     for (const npc of room.npcs || []) {
       if (npc.condition && !npc.condition(this.flags)) continue;
-      drawCharacter(ctx, npc.sprite, npc.x * TILE_SIZE, npc.y * TILE_SIZE, npc.dir, 0);
-      if (npc.id === 'ming_pinned_npc') {
-        // Red threads binding Chow Ming
-        ctx.strokeStyle = '#ff2a3c';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(npc.x * TILE_SIZE + 4, npc.y * TILE_SIZE + 10);
-        ctx.lineTo(npc.x * TILE_SIZE + 28, npc.y * TILE_SIZE + 22);
-        ctx.moveTo(npc.x * TILE_SIZE + 28, npc.y * TILE_SIZE + 10);
-        ctx.lineTo(npc.x * TILE_SIZE + 4, npc.y * TILE_SIZE + 22);
-        ctx.stroke();
-      }
+      const nx = npc.x * TILE_SIZE;
+      const ny = npc.y * TILE_SIZE;
+      yDrawables.push({
+        feetY: ny + TILE_SIZE,
+        draw: () => {
+          drawCharacter(ctx, npc.sprite, nx, ny, npc.dir, 0);
+          if (npc.id === 'ming_pinned_npc') {
+            ctx.strokeStyle = '#d92132';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(nx + 4, ny + 4);
+            ctx.lineTo(nx + 28, ny + 22);
+            ctx.moveTo(nx + 28, ny + 4);
+            ctx.lineTo(nx + 4, ny + 22);
+            ctx.stroke();
+          }
+        }
+      });
     }
 
-    // Draw Party Followers (behind player via trail)
+    // Queue Party Followers (behind player via trail)
     for (let i = this.party.length - 1; i >= 0; i--) {
       const memberId = this.party[i];
       const idx = Math.min(this.trail.length - 1, (i + 1) * 14);
       const pos = this.trail[idx] || { x: this.player.x, y: this.player.y, dir: this.player.dir };
-      drawCharacter(ctx, memberId, pos.x, pos.y, pos.dir, this.player.frame);
+      yDrawables.push({
+        feetY: pos.y + TILE_SIZE,
+        draw: () => drawCharacter(ctx, memberId, pos.x, pos.y, pos.dir, this.player.frame)
+      });
     }
 
-    // Draw Player (blink if invulnerable)
+    // Queue Player
     if (this.player.invuln <= 0 || Math.floor(this.tick / 4) % 2 === 0) {
-      drawCharacter(ctx, 'ching', this.player.x, this.player.y, this.player.dir, this.player.frame);
+      yDrawables.push({
+        feetY: this.player.y + TILE_SIZE,
+        draw: () =>
+          drawCharacter(ctx, 'ching', this.player.x, this.player.y, this.player.dir, this.player.frame)
+      });
     }
 
-    // Draw Enemies
+    // Queue Enemies
     for (const enemy of this.enemies) {
       if (enemy.condition && !enemy.condition(this.flags)) continue;
-      drawCharacter(ctx, enemy.sprite, enemy.px, enemy.py, enemy.dir, Math.floor(this.tick / 8) % 4);
+      yDrawables.push({
+        feetY: enemy.py + TILE_SIZE,
+        draw: () =>
+          drawCharacter(ctx, enemy.sprite, enemy.px, enemy.py, enemy.dir, Math.floor(this.tick / 8) % 4)
+      });
     }
 
-    // Interaction prompt indicator
+    // Pass 2: Y-Sorted depth render
+    yDrawables.sort((a, b) => a.feetY - b.feetY);
+    for (const item of yDrawables) {
+      item.draw();
+    }
+
+    // Interaction prompt indicator (clears 44px tall sprite head)
     if (this.mode === 'play') {
       const { tx, ty, cx, cy } = this.getTargetTile();
       const target = this.findInteractable(tx, ty, cx, cy);
       if (target) {
         const px = this.player.x + 16;
-        const py = this.player.y - 8 + Math.sin(this.tick * 0.15) * 2;
+        const py = this.player.y - 18 + Math.sin(this.tick * 0.15) * 2;
         ctx.fillStyle = 'rgba(20, 31, 30, 0.92)';
         ctx.fillRect(px - 22, py - 12, 44, 16);
         ctx.strokeStyle = '#7a8280';
