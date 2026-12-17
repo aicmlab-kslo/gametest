@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>冥嫁迴廊 — 香港恐怖美術館解謎遊戲</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Top Status Header -->
+    <header id="top-bar">
+      <div class="brand-area">
+        <span class="seal-badge">冥嫁</span>
+        <div>
+          <h1 class="game-title">冥嫁迴廊</h1>
+          <div id="location-label" class="location-label">西營盤・陳氏民俗藝術館</div>
+        </div>
+      </div>
+
+      <div class="status-controls">
+        <!-- Rose / Red Velvet Flower HP Display -->
+        <div id="hp-panel" class="hp-panel hidden" title="你的命花：五瓣紅絨花">
+          <canvas id="flower-canvas" width="44" height="44"></canvas>
+          <div class="hp-meta">
+            <span class="hp-title">紅絨花</span>
+            <span id="hp-text" class="hp-count">5 / 5</span>
+          </div>
+        </div>
+
+        <!-- Party Badges -->
+        <div id="party-panel" class="party-panel hidden"></div>
+
+        <button id="btn-audio" class="ui-btn" title="開關音效與配樂">🔊 音效: 開</button>
+        <button id="btn-help" class="ui-btn" title="操作說明">❓ 操作</button>
+      </div>
+    </header>
+
+    <!-- Main Viewport Stage -->
+    <main id="stage-wrapper">
+      <div id="canvas-frame">
+        <canvas id="game-canvas" width="640" height="480"></canvas>
+        <div id="vignette-overlay"></div>
+        <div id="scanline-overlay"></div>
+        <div id="flash-overlay"></div>
+        <div id="chase-overlay" class="hidden"></div>
+
+        <!-- Title Screen Overlay -->
+        <section id="title-screen" class="overlay-screen">
+          <div class="title-lantern left-lantern">囍</div>
+          <div class="title-lantern right-lantern">奠</div>
+          <div class="title-card">
+            <div class="subtitle-tag">香港民俗恐怖解謎 ・ 致敬《Ib》</div>
+            <h2 class="main-logo">冥 嫁 迴 廊</h2>
+            <p class="english-sub">THE CORRIDOR OF THE GHOST BRIDE</p>
+            <p class="title-lore">
+              農曆七月十四，暴雨夜的西營盤舊唐樓藝術館。<br />
+              當你拾起地上那封無主的紅利是，畫中的新娘便睜開了眼睛……
+            </p>
+            <div class="title-actions">
+              <button id="btn-start" class="primary-btn">🕯️ 踏入美術館（開始遊戲）</button>
+              <button id="btn-continue" class="secondary-btn hidden">📜 繼續上次進度</button>
+              <button id="btn-endings" class="secondary-btn">🏮 結局圖鑑 (<span id="endings-count">0</span>/3)</button>
+            </div>
+            <div class="controls-strip">
+              <span>方向鍵 / WASD：移動</span>
+              <span>Z / Enter / 空白鍵：調查與對話</span>
+              <span>X / Esc：物品欄</span>
+              <span>Shift：輕跑</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dialogue Box (Classic RPGMaker / Ib Style) -->
+        <section id="dialogue-box" class="dialogue-box hidden">
+          <div id="portrait-frame" class="portrait-frame hidden">
+            <canvas id="portrait-canvas" width="112" height="112"></canvas>
+          </div>
+          <div class="dialogue-body">
+            <div id="speaker-name" class="speaker-name"></div>
+            <div id="dialogue-text" class="dialogue-text"></div>
+            <div id="choice-list" class="choice-list hidden"></div>
+            <div id="dialogue-next" class="dialogue-next">▼ 按 Z / 空白鍵 / 點擊繼續</div>
+          </div>
+        </section>
+
+        <!-- Inventory Drawer -->
+        <section id="inventory-modal" class="modal-overlay hidden">
+          <div class="modal-window inventory-window">
+            <div class="modal-header">
+              <h3>🎒 隨身物品與線索</h3>
+              <button id="btn-close-inv" class="close-btn">✕</button>
+            </div>
+            <div class="inventory-content">
+              <div id="inventory-grid" class="inventory-grid"></div>
+              <div id="item-detail" class="item-detail">
+                <div id="item-detail-title" class="item-detail-title">選擇物品查看詳情</div>
+                <div id="item-detail-desc" class="item-detail-desc">按方向鍵或點擊選擇物品。部分關鍵物品會在調查機關時自動或提示使用。</div>
+                <button id="btn-use-item" class="primary-btn small hidden">使用 / 查看</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Puzzle Modal (Clock / Keypad / Inspection) -->
+        <section id="puzzle-modal" class="modal-overlay hidden">
+          <div class="modal-window puzzle-window">
+            <div class="modal-header">
+              <h3 id="puzzle-title">機關謎題</h3>
+              <button id="btn-close-puzzle" class="close-btn">✕</button>
+            </div>
+            <div id="puzzle-body" class="puzzle-body"></div>
+          </div>
+        </section>
+
+        <!-- Endings / Help Modal -->
+        <section id="info-modal" class="modal-overlay hidden">
+          <div class="modal-window info-window">
+            <div class="modal-header">
+              <h3 id="info-title">說明</h3>
+              <button id="btn-close-info" class="close-btn">✕</button>
+            </div>
+            <div id="info-body" class="info-body"></div>
+          </div>
+        </section>
+
+        <!-- Ending / Game Over Screen -->
+        <section id="ending-screen" class="overlay-screen hidden">
+          <div class="ending-card">
+            <div id="ending-badge" class="ending-badge">ENDING</div>
+            <h2 id="ending-title" class="ending-title"></h2>
+            <p id="ending-desc" class="ending-desc"></p>
+            <div class="ending-actions">
+              <button id="btn-retry" class="primary-btn">🔄 重新開始</button>
+              <button id="btn-back-title" class="secondary-btn">🏮 返回標題</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom Quick Bar & Touch Controls -->
+      <div id="bottom-bar">
+        <div id="quick-inventory" class="quick-inventory">
+          <span class="quick-label">隨身物品：</span>
+          <div id="quick-items-list" class="quick-items-list">（空）</div>
+        </div>
+        <div class="quick-actions">
+          <button id="btn-open-inv" class="ui-btn">🎒 物品欄 (X)</button>
+          <button id="btn-interact-ui" class="ui-btn accent">✋ 調查 (Z)</button>
+        </div>
+      </div>
+
+      <!-- Touch D-Pad for mobile/tablet or mouse play -->
+      <div id="touch-controls" class="touch-controls">
+        <div class="dpad">
+          <button class="dpad-btn up" data-dir="up">▲</button>
+          <button class="dpad-btn left" data-dir="left">◀</button>
+          <button class="dpad-btn center" disabled>●</button>
+          <button class="dpad-btn right" data-dir="right">▶</button>
+          <button class="dpad-btn down" data-dir="down">▼</button>
+        </div>
+        <div class="touch-action-btns">
+          <button class="action-pad-btn" id="touch-run">跑</button>
+          <button class="action-pad-btn primary" id="touch-z">調查</button>
+          <button class="action-pad-btn" id="touch-x">物品</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
